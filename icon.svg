@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="GLM image reading">
+  <defs>
+    <mask id="glm-vision-lens-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <rect x="0" y="0" width="36" height="36" fill="#fff"/>
+      <circle cx="23.5" cy="22.5" r="4.1" fill="#000"/>
+    </mask>
+  </defs>
+  <!-- The photo: a plain frame with a horizon and one hill. -->
+  <g mask="url(#glm-vision-lens-hole)">
+    <rect x="5" y="7.5" width="21" height="16.5" rx="3.2" fill="#5b7cfa"/>
+    <circle cx="11.6" cy="13.4" r="2.1" fill="#fff0c4"/>
+    <path d="M7.6 21.2 L13.4 15.6 L18 19.8 L20.6 17.4 L24.4 21.2 Z" fill="#ffffff" fill-opacity="0.92"/>
+  </g>
+  <!-- The loupe: a ring and a short handle, opening onto the photo. -->
+  <circle cx="23.5" cy="22.5" r="5.6" fill="none" stroke="#2f3b52" stroke-width="2.4"/>
+  <path d="M27.7 26.7 L31.4 30.4" fill="none" stroke="#2f3b52" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M21.4 22.4 L23.2 24.2 L26.4 20.6" fill="none" stroke="#2f3b52" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

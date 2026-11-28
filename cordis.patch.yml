@@ -1,0 +1,9 @@
+# Bundle layer of dsh-glm-vision.
+#
+# One plugin row. No endpoint and no API key are written here: those belong to
+# the plugin's own runtime config file (~/.dsh/glm-vision/config.json, mode
+# 0600) and are edited through Settings -> 图片识图 (GLM), so the profile patch
+# stays free of secrets and can be shared.
+- insert:
+    - id: dsh-glm-vision
+      name: dsh-glm-vision

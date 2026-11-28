@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GLM image reading",
+    "description": "Gives the agent a tool that reads images with Zhipu's free vision models: glm-4.6v-flash first, glm-4v-flash while it is busy. Configure the endpoint and API key once under Settings → Image reading."
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "dsh-glm-vision",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read images through Zhipu GLM free vision models (glm-4.6v-flash) from DeepSeek Harness: one agent tool plus a settings page for endpoint and API key.",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "glm",
+    "zhipu",
+    "vision",
+    "image-understanding",
+    "multimodal"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "icon": "./icon.svg",
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.0-rc.2"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js",
+    "test": "node dev/selfcheck.mjs",
+    "test:config": "node dev/config-check.mjs"
+  }
+}
