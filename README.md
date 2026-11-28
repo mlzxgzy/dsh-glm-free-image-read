@@ -11,14 +11,15 @@
 
 ## 安装
 
-在仓库目录里安装为本地 bundle（需要授权，因为要写 profile）：
-
 ```bash
-DSH_PROFILE=desktop pnpm dsh plugin install .
-# 或者让智能体调用 plugin_manager：install_bundle target=<本目录绝对路径>
+# 在 Harness 里让智能体调用：
+#   plugin_manager install_bundle target=/绝对路径/dsh-glm-4.6v-flash-image-read
 ```
 
-装好后重启 Harness（或重新加载插件），工具 `glm_read_image` 就会出现在智能体的工具列表里。
+或者手动：把本目录 `link:` 进 profile 的 `dependencies`、把 `dsh-glm-vision` 加进
+`dsh.profile.bundles`，再让 Harness 重新加载。
+
+装好后工具 `glm_read_image` 就会出现在智能体的工具列表里，「设置」里也会多出「图片识图」一页。
 
 ## 配置
 
