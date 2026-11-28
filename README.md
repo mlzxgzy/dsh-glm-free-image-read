@@ -1,5 +1,6 @@
 # dsh-glm-free-image-read
 
+[![npm](https://img.shields.io/npm/v/dsh-glm-free-image-read.svg)](https://www.npmjs.com/package/dsh-glm-free-image-read)
 [![version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
 
 给 DeepSeek Harness 加一个**看图**工具：智能体可以读取截图、照片、图表、扫描件，用智谱（BigModel）的**免费**视觉模型完成识别。
@@ -13,12 +14,16 @@
 
 ## 安装
 
+从 npm 装（推荐）：
+
 ```bash
 # 在 Harness 里让智能体调用：
-#   plugin_manager install_bundle target=/绝对路径/dsh-glm-free-image-read
+#   plugin_manager install_bundle target=dsh-glm-free-image-read
 ```
 
-或者手动：把本目录 `link:` 进 profile 的 `dependencies`、把 `dsh-glm-free-image-read` 加进
+也可以从本地目录装：`plugin_manager install_bundle target=/绝对路径/dsh-glm-free-image-read`。
+
+或者手动：把包名加进 profile 的 `dependencies`、把 `dsh-glm-free-image-read` 加进
 `dsh.profile.bundles`，再让 Harness 重新加载。
 
 装好后工具 `glm_read_image` 就会出现在智能体的工具列表里，「设置」里也会多出「图片识图」一页。
