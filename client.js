@@ -68,13 +68,14 @@ window.__ModuleLoader__.load({
         modeAudit: '版式检查',
         modeHint: '版式检查按缺陷类别逐个提问，默认 4 个类别需要 4 次请求，较慢但能定位问题。',
         counterCheck: '反问校验',
+        votes: '重复投票',
         counterCheckHint: '每条结论再问一次「假设它错了」，两次不一致的丢弃。更慢，但结论更可信。',
         defects: '发现的问题',
         noDefects: '没有发现可以指出位置的问题。',
         uncertainty: '不确定',
         degraded: '已降级到备用模型',
         cached: '来自缓存',
-        auditNote: '免费模型对细小缺陷会漏检，重要页面仍建议人工过一遍。',
+        auditNote: '免费模型对细小缺陷会漏检；把重复投票设为 3 能减少偶然结论，重要页面仍建议人工过一遍。',
         statusLine: '状态',
         ready: '可用',
         notReady: '缺少 API Key',
@@ -136,6 +137,7 @@ window.__ModuleLoader__.load({
         modeHint:
           'The layout check asks one question per defect class: four requests by default, slower but able to point at the problem.',
         counterCheck: 'Counter-check each finding',
+        votes: 'Votes',
         counterCheckHint:
           'Re-asks each finding as "what if this were wrong" and drops what does not survive. Slower, more trustworthy.',
         defects: 'Findings',
@@ -143,7 +145,8 @@ window.__ModuleLoader__.load({
         uncertainty: 'Uncertain',
         degraded: 'fell back to the secondary model',
         cached: 'from cache',
-        auditNote: 'The free model misses small defects; still worth a human pass on important pages.',
+        auditNote:
+          'The free model misses small defects; three votes cut out the lucky answers, but a human pass on important pages is still worth it.',
         statusLine: 'Status',
         ready: 'ready',
         notReady: 'no API key',
@@ -296,7 +299,7 @@ window.__ModuleLoader__.load({
         var [view, setView] = useState(null);
         var [draft, setDraft] = useState(null);
         var [keyDraft, setKeyDraft] = useState('');
-        var [test, setTest] = useState({ path: '', prompt: '', mode: 'describe', counterCheck: false });
+        var [test, setTest] = useState({ path: '', prompt: '', mode: 'describe', counterCheck: false, votes: 1 });
         var [testState, setTestState] = useState({ busy: false, result: null, error: '' });
 
         async function load() {
@@ -377,6 +380,7 @@ window.__ModuleLoader__.load({
                 prompt: test.prompt,
                 mode: test.mode,
                 counterCheck: test.counterCheck === true,
+                votes: test.votes === undefined ? 1 : test.votes,
               }),
             });
             if (result.ok === false) {
@@ -711,6 +715,29 @@ window.__ModuleLoader__.load({
                       },
                     }),
                     h('span', { style: css.hint }, t.counterCheck),
+                  )
+                : null,
+              test.mode === 'audit'
+                ? h(
+                    'label',
+                    { style: css.inline },
+                    h('span', { style: css.hint }, t.votes),
+                    h('input', {
+                      type: 'number',
+                      min: 1,
+                      max: 3,
+                      step: 1,
+                      style: Object.assign({}, css.input, { width: 70 }),
+                      value: String(test.votes === undefined ? 1 : test.votes),
+                      onChange: function (event) {
+                        var count = Number(event.target.value);
+                        setTest(function (current) {
+                          return Object.assign({}, current, {
+                            votes: Number.isFinite(count) ? Math.min(3, Math.max(1, Math.round(count))) : 1,
+                          });
+                        });
+                      },
+                    }),
                   )
                 : null,
               h('span', { style: css.hint }, t.modeHint),
