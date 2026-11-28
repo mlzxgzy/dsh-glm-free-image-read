@@ -212,9 +212,9 @@ await check('a credential record beats the environment', async () => {
 
 await check('the mask never reveals the middle', async () => {
   const credentials = await import('../lib/credentials.js');
-  const masked = credentials.mask('0123456789abcdef0123456789abcdef.AAAAAAAAAAAAAAAA');
-  assert.ok(!masked.includes('9f3347'));
-  assert.equal(masked, '0123…AAAA');
+  const masked = credentials.mask('a'.repeat(32) + '.' + 'b'.repeat(16));
+  assert.equal(masked, 'aaaa…bbbb');
+  assert.ok(!masked.includes('a'.repeat(8)), 'the middle of the key must not survive');
 });
 
 console.log('tool');
