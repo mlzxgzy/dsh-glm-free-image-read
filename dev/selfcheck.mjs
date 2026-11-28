@@ -829,6 +829,7 @@ await check('majority voting keeps a finding that survives two of three runs', a
     assert.equal(value.probes[0].votes, 3);
     assert.equal(value.probes[0].foundVotes, 2);
     assert.ok(value.agreement > 0.6 && value.agreement < 1, `agreement ${value.agreement}`);
+    assert.equal(value.unstable, true, 'a probe that flip-flopped makes the audit unstable');
   } finally {
     stub.close();
     await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });

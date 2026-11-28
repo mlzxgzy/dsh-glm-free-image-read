@@ -802,7 +802,14 @@ window.__ModuleLoader__.load({
       if (result.cacheHit === true) meta.push(t.cached);
       if (result.degraded === true) meta.push(t.degraded);
 
-      var defects = Array.isArray(result.defects) ? result.defects : [];
+      var defects = Array.isArray(result.defects) ? result.defects.slice() : [];
+      // Findings that only some votes reported are shown too, marked as such:
+      // hiding them would make a flip-flopping model look decisive.
+      if (Array.isArray(result.candidates)) {
+        for (var index = 0; index < result.candidates.length; index += 1) {
+          defects.push(Object.assign({}, result.candidates[index], { severity: 'possible' }));
+        }
+      }
 
       return h(
         'div',
