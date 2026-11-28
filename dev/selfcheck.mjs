@@ -597,7 +597,7 @@ await check('audit merges probe findings and keeps only real bboxes', async () =
     assert.deepEqual(value.defects[0].bbox, [0.1, 0.1, 0.5, 0.2]);
     assert.deepEqual(value.severityCounts, { blocker: 0, major: 1, minor: 0 });
     assert.equal(value.probes.length, 2);
-    assert.equal(value.score, null);
+    assert.equal('score' in value, false, 'no numeric score is reported');
     assert.equal(stub.calls.length, 2, 'one request per probe');
   } finally {
     stub.close();
@@ -860,6 +860,82 @@ await check('a finding reported once in three runs is dropped', async () => {
     stub.close();
     await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
   }
+});
+
+console.log('output schema');
+
+/**
+ * A small validator for the JSON Schema subset this plugin declares, so a
+ * declared type can be checked against the value the tool really returns. This
+ * exists because a `score: {type:'number'}` declaration with a `null` value
+ * silently broke every audit call: the registry rejected the whole output and
+ * the model saw "returned invalid output" instead of any findings.
+ * @param {object} schema the declared output schema.
+ * @param {unknown} value the canonical value.
+ * @param {string} [path] member path, for the message.
+ * @returns {string[]} problems, empty when the value fits.
+ */
+function validate(schema, value, path = 'value') {
+  const problems = [];
+  const types = Array.isArray(schema?.type) ? schema.type : schema?.type === undefined ? [] : [schema.type];
+  const matches = (type) => {
+    if (type === 'object') return value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (type === 'array') return Array.isArray(value);
+    if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
+    if (type === 'string') return typeof value === 'string';
+    if (type === 'boolean') return typeof value === 'boolean';
+    if (type === 'null') return value === null;
+    return true;
+  };
+  if (types.length > 0 && !types.some(matches)) {
+    problems.push(`${path} must be ${types.join('|')}, got ${value === null ? 'null' : typeof value}`);
+    return problems;
+  }
+  if (Array.isArray(schema?.enum) && !schema.enum.includes(value)) {
+    problems.push(`${path} is not one of ${schema.enum.join('/')}`);
+  }
+  if (Array.isArray(value) && schema?.items !== undefined) {
+    value.forEach((entry, index) => problems.push(...validate(schema.items, entry, `${path}[${index}]`)));
+    return problems;
+  }
+  if (value !== null && typeof value === 'object' && schema?.properties !== undefined) {
+    for (const [key, member] of Object.entries(schema.properties)) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) problems.push(...validate(member, value[key], `${path}.${key}`));
+    }
+  }
+  return problems;
+}
+
+await check('the audit result fits its own declared output schema', async () => {
+  const stub = await stubEndpoint({
+    contentFor: (prompt) =>
+      prompt.includes('几何关系')
+        ? '有\n```json\n{"found":true,"items":[{"element":"卡片","bbox":[0.1,0.1,0.2,0.2],"severity":"major","evidence":"x"}]}\n```'
+        : '没有\n```json\n{"found":false,"items":[]}\n```',
+  });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await visionTool({ get: () => undefined }, 'glm_read_image').execute(
+      { path: join(root, 'dev', 'fixture.png'), mode: 'audit', probes: ['occlusion'], cache: false },
+      {},
+    );
+    const problems = validate(visionTool({ get: () => undefined }, 'x').output.schema, value);
+    assert.deepEqual(problems, []);
+    assert.equal('score' in value, false);
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('the describe result fits its own declared output schema', async () => {
+  const value = await runToolWithStub('ok');
+  assert.deepEqual(validate(visionTool({ get: () => undefined }, 'x').output.schema, value), []);
+});
+
+await check('the failure result fits its own declared output schema', async () => {
+  const value = await runToolWithStub('no-key');
+  assert.deepEqual(validate(visionTool({ get: () => undefined }, 'x').output.schema, value), []);
 });
 
 console.log('http');
