@@ -144,7 +144,7 @@ node dev/config-check.mjs
 GLM_VISION_API_KEY=… node dev/live-check.mjs
 ```
 
-`dev/live-check.mjs` 从环境变量读 Key，不会把它写进任何文件。
+`dev/live-check.mjs` 从环境变量读 Key，不会把它写进任何文件。设置 `GLM_VISION_AUDIT_IMAGE=<某张幻灯片的路径>` 可以额外跑一遍 `audit`。
 
 ## 目录
 
