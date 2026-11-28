@@ -266,6 +266,109 @@ await check('a same-origin loopback request is allowed', () => {
   assert.equal(routes.isTrustedRequest({ headers: { host: '[::1]:1234' } }), true);
 });
 
+/**
+ * Point the plugin at a local stub endpoint and read a fixture through the real
+ * code path, so the value shape under test is the one the tool would return.
+ * @param {string} [mode] 'ok' answers with a reading, otherwise NO_KEY.
+ * @returns {Promise<object>} the tool's own return value.
+ */
+async function runToolWithStub(mode = 'ok') {
+  if (mode === 'no-key') {
+    await store.writeConfig({ apiKey: '' });
+    process.env.GLM_API_KEY = '';
+  } else {
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        model: 'glm-4v-flash',
+        choices: [{ message: { content: 'GLM' }, finish_reason: 'stop' }],
+        usage: { total_tokens: 3 },
+      }));
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address();
+    try {
+      await store.writeConfig({
+        apiKey: 'stub-key',
+        baseUrl: `http://127.0.0.1:${port}/api/paas/v4`,
+        model: 'glm-4.6v-flash',
+        fallbackModel: 'glm-4v-flash',
+      });
+      return await visionTool({ get: () => undefined }, 'glm_read_image').execute(
+        { path: join(root, 'dev', 'fixture.png'), prompt: '只回答图中的字母' },
+        {},
+      );
+    } finally {
+      server.close();
+      await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+    }
+  }
+  let value;
+  try {
+    value = await visionTool({ get: () => undefined }, 'glm_read_image').execute(
+      { path: join(root, 'dev', 'fixture.png') },
+      {},
+    );
+  } finally {
+    delete process.env.GLM_API_KEY;
+  }
+  return value;
+}
+
+/** @returns {Promise<object>} a successful reading built through readImage. */
+async function readImageWithStub() {
+  const value = await runToolWithStub('ok');
+  assert.equal(value.ok, true, 'the stub should answer');
+  return value;
+}
+
+console.log('tool value');
+
+/**
+ * The registry accepts only lossless JSON: no undefined, no non-finite number,
+ * no class instance, no cycle. This mirrors that check closely enough to catch
+ * an `undefined` own property sneaking into a tool result.
+ */
+function assertLossless(value, path = 'value') {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+  if (typeof value === 'number') {
+    assert.ok(Number.isFinite(value) && !Object.is(value, -0), `${path} is not a finite number`);
+    return;
+  }
+  assert.equal(typeof value, 'object', `${path} is ${typeof value}`);
+  assert.equal(Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype, true, `${path} is not plain`);
+  if (Array.isArray(value)) {
+    // An array's only non-enumerable own key is its `length`, which the
+    // registry counts explicitly (`keys.length === length + 1`).
+    for (let index = 0; index < value.length; index += 1) {
+      assert.notEqual(value[index], undefined, `${path}[${index}] is a hole`);
+      assertLossless(value[index], `${path}[${index}]`);
+    }
+    return;
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    assert.equal(typeof key, 'string', `${path} has a symbol key`);
+    assert.equal(Object.prototype.propertyIsEnumerable.call(value, key), true, `${path}.${String(key)} is not enumerable`);
+    assert.notEqual(value[key], undefined, `${path}.${String(key)} is undefined`);
+    assertLossless(value[key], `${path}.${String(key)}`);
+  }
+}
+
+await check('a reading carries no undefined member', async () => {
+  const reading = await readImageWithStub();
+  assertLossless(reading, 'reading');
+});
+
+await check('the tool result survives the lossless check on success', async () => {
+  const value = await runToolWithStub('ok');
+  assertLossless(value, 'value');
+});
+
+await check('the tool result survives the lossless check on failure', async () => {
+  const value = await runToolWithStub('no-key');
+  assertLossless(value, 'value');
+});
+
 console.log('http');
 
 await check('postJson sends a body and reads the answer', async () => {
