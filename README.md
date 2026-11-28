@@ -81,7 +81,18 @@ glm_read_image(paths=[…671 张…], batch=true, concurrency=3, mode="ocr")
 
 `audit` 的返回里有 `defects`（每项带 `bbox`、`severity`、`evidence`）、`severityCounts`、`probes`（含每项探测的**原始回答**）、`unstable` 与 `agreement`。
 
-同一个问题问两次，答案会不一样（即使 `temperature: 0`）。所以 `audit` 支持 `votes`：把每个探测项跑 1–3 次，只有出现在多数次里的结论才保留，`agreement` 是投票一致率。要拿它做验收，用 `votes: 3`；日常问一句就别开，三倍耗时。**不要只看 `defects.length === 0`**：免费模型经常对明显有问题的一页回答"没有"，所以每个探测项的 `answer` 原文都值得读一遍，见下面「关于模型的可靠性」。
+同一个问题问两次，答案会不一样（即使 `temperature: 0`）。所以 `audit` 支持 `votes`：每个探测项跑 1–3 次，多数次出现的结论进 `defects`，少数次出现的进 `candidates`（带 `x/y` 票数），`agreement` 是投票一致率，任何一次不一致都会把 `unstable` 置 `true`。
+
+要拿它做验收，用 `votes: 3`；日常问一句就别开，三倍耗时。
+
+实测（同一套课件页，`glm-4v-flash`，`probes: ["occlusion"]`，`votes: 3`）：
+
+| 页面 | defects | candidates | agreement | unstable |
+| --- | --- | --- | --- | --- |
+| 箭头压住五张卡片的坏页 | 4 | 2 | 0.67 | true |
+| 同一页重生成后的干净页 | 0 | 0 | 1.00 | false |
+
+方向是对的（干净页干净、坏页被点出位置），但坏页的 4 条只覆盖了 5 张卡片中的 4 张，且同一页单次调用可能给出 0 条。**所以它是"帮你找该看哪里"的工具，不是"这页合格/不合格"的判据**——`unstable: true` 就是它自己承认不确定。**不要只看 `defects.length === 0`**：免费模型经常对明显有问题的一页回答"没有"，所以每个探测项的 `answer` 原文都值得读一遍，见下面「关于模型的可靠性」。
 
 ### 返回值
 
