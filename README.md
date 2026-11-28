@@ -1,4 +1,4 @@
-# dsh-glm-vision
+# dsh-glm-free-image-read
 
 给 DeepSeek Harness 加一个**看图**工具：智能体可以读取截图、照片、图表、扫描件，用智谱（BigModel）的**免费**视觉模型完成识别。
 
@@ -13,10 +13,10 @@
 
 ```bash
 # 在 Harness 里让智能体调用：
-#   plugin_manager install_bundle target=/绝对路径/dsh-glm-4.6v-flash-image-read
+#   plugin_manager install_bundle target=/绝对路径/dsh-glm-free-image-read
 ```
 
-或者手动：把本目录 `link:` 进 profile 的 `dependencies`、把 `dsh-glm-vision` 加进
+或者手动：把本目录 `link:` 进 profile 的 `dependencies`、把 `dsh-glm-free-image-read` 加进
 `dsh.profile.bundles`，再让 Harness 重新加载。
 
 装好后工具 `glm_read_image` 就会出现在智能体的工具列表里，「设置」里也会多出「图片识图」一页。
@@ -36,7 +36,7 @@
 | 工具名 | 智能体看到的工具名，改名立即生效 | `glm_read_image` |
 | 附加指令 | 每次识图都会附带的背景要求 | 空 |
 
-API Key 的存放顺序：Harness 凭据库 → 环境变量（`GLM_API_KEY` / `ZHIPU_API_KEY` / `ZHIPUAI_API_KEY` / `BIGMODEL_API_KEY`）→ 插件自己的配置文件（`$DSH_HOME/glm-vision/config.json`，权限 `0600`）。
+API Key 的存放顺序：Harness 凭据库 → 环境变量（`GLM_API_KEY` / `ZHIPU_API_KEY` / `ZHIPUAI_API_KEY` / `BIGMODEL_API_KEY`）→ 插件自己的配置文件（`$DSH_HOME/glm-free-image-read/config.json`，权限 `0600`）。
 
 > 免费的 `glm-4.6v-flash` 是共享容量，高峰期可能持续返回 `1305`（访问量过大）。这不是配置错误，备用模型会自动接上；也可以直接在设置里把主模型换成 `glm-4v-flash`。
 

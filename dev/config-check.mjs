@@ -27,7 +27,7 @@ console.log('manifest');
 const pkg = json('package.json');
 
 check('package name is the plugin id used by client.js', () => {
-  assert.equal(pkg.name, 'dsh-glm-vision');
+  assert.equal(pkg.name, 'dsh-glm-free-image-read');
   assert.match(read('client.js'), new RegExp(`id: '${pkg.name}'`));
 });
 

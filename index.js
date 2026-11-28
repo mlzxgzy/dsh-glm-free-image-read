@@ -11,7 +11,7 @@
  */
 import { apply as install } from './lib/plugin.js';
 
-export const name = 'dsh-glm-vision';
+export const name = 'dsh-glm-free-image-read';
 
 /** The tool registry is the one service this plugin cannot live without. */
 export const inject = ['tools'];

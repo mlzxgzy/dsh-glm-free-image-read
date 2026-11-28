@@ -16,7 +16,7 @@ if (!key) {
   process.exit(2);
 }
 
-const home = await mkdtemp(join(tmpdir(), 'glm-vision-live-'));
+const home = await mkdtemp(join(tmpdir(), 'glm-free-image-read-live-'));
 process.env.DSH_HOME = home;
 delete process.env.GLM_API_KEY;
 delete process.env.ZHIPU_API_KEY;

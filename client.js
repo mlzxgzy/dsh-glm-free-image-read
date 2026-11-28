@@ -4,11 +4,11 @@
  * Hand-written in the lazy-CJS bundle protocol (`window.__ModuleLoader__.load`
  * with a factory returning cordis-plugin exports), so there is no build step
  * and no import of a DSH client package. The page talks to its own Host routes
- * (`/glm-vision/config`, `/glm-vision/test`); the API key travels one way only
+ * (`/glm-free-image-read/config`, `/glm-free-image-read/test`); the API key travels one way only
  * and is never rendered back.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-glm-vision',
+  id: 'dsh-glm-free-image-read',
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
@@ -252,7 +252,7 @@ window.__ModuleLoader__.load({
 
         async function load() {
           try {
-            var next = await call('/glm-vision/config');
+            var next = await call('/glm-free-image-read/config');
             setView(next);
             setDraft(Object.assign({}, next.settings));
             setError('');
@@ -281,7 +281,7 @@ window.__ModuleLoader__.load({
           try {
             var payload = Object.assign({}, draft);
             if (keyDraft !== '') payload.apiKey = keyDraft;
-            var next = await call('/glm-vision/config', { method: 'POST', body: JSON.stringify(payload) });
+            var next = await call('/glm-free-image-read/config', { method: 'POST', body: JSON.stringify(payload) });
             setView(next);
             setDraft(Object.assign({}, next.settings));
             setKeyDraft('');
@@ -297,7 +297,7 @@ window.__ModuleLoader__.load({
         async function clearKey() {
           setBusy(true);
           try {
-            var next = await call('/glm-vision/config', { method: 'POST', body: JSON.stringify({ apiKey: '' }) });
+            var next = await call('/glm-free-image-read/config', { method: 'POST', body: JSON.stringify({ apiKey: '' }) });
             setView(next);
             setKeyDraft('');
             setNote(t.saved);
@@ -321,7 +321,7 @@ window.__ModuleLoader__.load({
           }
           setTestState({ busy: true, result: null, error: '' });
           try {
-            var result = await call('/glm-vision/test', {
+            var result = await call('/glm-free-image-read/test', {
               method: 'POST',
               body: JSON.stringify({ path: test.path, prompt: test.prompt }),
             });
@@ -659,7 +659,7 @@ window.__ModuleLoader__.load({
               return function () {
                 localeRef.current = null;
               };
-            }, 'glm-vision: locale handle');
+            }, 'glm-free-image-read: locale handle');
           }
         });
       }
@@ -677,7 +677,7 @@ window.__ModuleLoader__.load({
       try {
         react = require('react');
       } catch (error) {
-        console.error('[glm-vision] settings page skipped: ' + error);
+        console.error('[glm-free-image-read] settings page skipped: ' + error);
         return;
       }
 
@@ -715,7 +715,7 @@ window.__ModuleLoader__.load({
           function () {
             if (!collapsed) return undefined;
             var live = true;
-            call('/glm-vision/config')
+            call('/glm-free-image-read/config')
               .then(function (next) {
                 if (live) setView(next);
               })
@@ -734,7 +734,7 @@ window.__ModuleLoader__.load({
         yield ctx.slots.register(
           {
             name: 'settings.section',
-            id: 'glm-vision',
+            id: 'glm-free-image-read',
             order: 26,
             label: function () {
               return labels(active()).section;
@@ -745,7 +745,7 @@ window.__ModuleLoader__.load({
       });
 
       ctx.slots.inject('plugins.bundle.config', function* () {
-        yield ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-glm-vision' }, BundlePage);
+        yield ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-glm-free-image-read' }, BundlePage);
       });
     }
 

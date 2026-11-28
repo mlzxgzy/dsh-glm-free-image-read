@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 
-const home = await mkdtemp(join(tmpdir(), 'glm-vision-'));
+const home = await mkdtemp(join(tmpdir(), 'glm-free-image-read-'));
 process.env.DSH_HOME = home;
 
 const store = await import('../lib/store.js');
