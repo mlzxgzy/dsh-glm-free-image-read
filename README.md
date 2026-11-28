@@ -1,5 +1,7 @@
 # dsh-glm-free-image-read
 
+[![version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+
 给 DeepSeek Harness 加一个**看图**工具：智能体可以读取截图、照片、图表、扫描件，用智谱（BigModel）的**免费**视觉模型完成识别。
 
 - 主模型 `glm-4.6v-flash`（免费），排队繁忙（`1305`）时自动改用 `glm-4v-flash`（免费）。
@@ -98,6 +100,10 @@ client.js          浏览器半：设置页（无构建步骤）
 locale/            包详情页的中英文案
 cordis.patch.yml   bundle 层：一行插件
 ```
+
+## 版本
+
+当前 **1.0.0**。变更记录见 [CHANGELOG.md](CHANGELOG.md)，发布标签为 `vX.Y.Z`。
 
 ## 许可
 

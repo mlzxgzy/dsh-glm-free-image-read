@@ -90,6 +90,13 @@ check('locale files carry a title for the bundle page', () => {
   }
 });
 
+check('the release metadata matches the repository and the version', () => {
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/, 'version must be plain semver');
+  assert.equal(pkg.repository.url, 'git+https://github.com/mlzxgzy/dsh-glm-free-image-read.git');
+  assert.ok(pkg.homepage.startsWith('https://github.com/mlzxgzy/dsh-glm-free-image-read'));
+  assert.ok(pkg.bugs.url.endsWith('/issues'));
+});
+
 check('engines stop at the DSH release this was built against', () => {
   assert.equal(pkg.dsh.engines.dsh, '>=0.2.0-rc.2');
 });
