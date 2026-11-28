@@ -59,14 +59,18 @@ glm_read_image(path="sha256:3d2c02d8…")            # 直接读聊天里粘贴�
 - Key 存进凭据库或 `0600` 的配置文件，不写进 profile 的 `cordis.patch.yml`，不进日志，不从接口回传。
 - 设置接口只接受本机同源请求（loopback Host + 同源 Origin，拒绝 `cross-site`），别的网页无法拿你的 Key 发请求。
 - 远程图片由本机下载后以 base64 上传，避免把「服务端去抓某个内网地址」变成能力；下载有体积上限（默认 10 MB）和超时。
+- 出站请求走 `node:https`（`lib/http.js`），不用全局 `fetch`：桌面版的 Host 会把 `fetch` 包进它自己的模型代理，代理在上游 429 时会短暂「扣住」发往该主机的全部请求，那会把本插件的识图连坐成假故障。识图流量不是智能体自己的模型调用，所以单独发。
 
 ## 开发与自测
 
 ```bash
 node --check index.js && node --check client.js
 
-# 离线自检：设置读写、图片加载、错误映射、挡板，27 项
+# 离线自检：设置读写、图片加载、错误映射、HTTP 客户端、挡板
 node dev/selfcheck.mjs
+
+# manifest / 无密钥检查
+node dev/config-check.mjs
 
 # 真接口联调（读完即弃，不写盘）
 GLM_VISION_API_KEY=… node dev/live-check.mjs
@@ -82,6 +86,7 @@ lib/plugin.js      装配：工具注册 + 设置接口，随插件卸载而撤�
 lib/store.js       自己的设置文件（0600）、默认值、URL 归一
 lib/credentials.js Key 解析/保存/清除/掩码
 lib/image.js       路径 / file: / data: / http(s) / 附件 id → 可发送的图片
+lib/http.js        最小的 http(s) 客户端（请求 + 带体积上限的下载）
 lib/api.js         chat/completions 客户端与错误码映射
 lib/read.js        一次识图：主模型 → 备用模型
 lib/tool.js        智能体工具（裸 JSON Schema）

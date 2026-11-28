@@ -3,9 +3,11 @@
  * loaders, the error mapping and the tool's failure paths.
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
 
 const home = await mkdtemp(join(tmpdir(), 'glm-vision-'));
 process.env.DSH_HOME = home;
@@ -16,6 +18,9 @@ const api = await import('../lib/api.js');
 const read = await import('../lib/read.js');
 const { visionTool } = await import('../lib/tool.js');
 const routes = await import('../lib/routes.js');
+const http = await import('../lib/http.js');
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 let failures = 0;
 async function check(name, fn) {
@@ -259,6 +264,163 @@ await check('a same-origin loopback request is allowed', () => {
   );
   assert.equal(routes.isTrustedRequest({ headers: { host: 'localhost:1234' } }), true);
   assert.equal(routes.isTrustedRequest({ headers: { host: '[::1]:1234' } }), true);
+});
+
+console.log('http');
+
+await check('postJson sends a body and reads the answer', async () => {
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, method: req.method, length: body.length, auth: req.headers.authorization }));
+    });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    const answer = await http.postJson(`http://127.0.0.1:${port}/v1/x`, {
+      headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
+      body: '{"a":1}',
+      timeoutMs: 5000,
+    });
+    assert.equal(answer.status, 200);
+    const parsed = JSON.parse(answer.text);
+    assert.equal(parsed.method, 'POST');
+    assert.equal(parsed.length, 7);
+    assert.equal(parsed.auth, 'Bearer test');
+  } finally {
+    server.close();
+  }
+});
+
+await check('postJson surfaces an HTTP status without throwing', async () => {
+  const server = createServer((req, res) => {
+    res.writeHead(429, { 'content-type': 'application/json' });
+    res.end('{"error":{"code":"1305","message":"busy"}}');
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    const answer = await http.postJson(`http://127.0.0.1:${port}/v1/x`, {
+      headers: {},
+      body: '{}',
+      timeoutMs: 5000,
+    });
+    assert.equal(answer.status, 429);
+    assert.match(answer.text, /1305/);
+  } finally {
+    server.close();
+  }
+});
+
+await check('postJson times out instead of hanging', async () => {
+  const server = createServer(() => {
+    // Never answer.
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    let caught;
+    try {
+      await http.postJson(`http://127.0.0.1:${port}/v1/x`, { headers: {}, body: '{}', timeoutMs: 150 });
+    } catch (error) {
+      caught = error;
+    }
+    assert.equal(caught?.timedOut, true);
+  } finally {
+    server.close();
+  }
+});
+
+await check('getBytes downloads and reports the content type', async () => {
+  const png = await readFile(join(root, 'dev', 'fixture.png'));
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'image/png', 'content-length': String(png.length) });
+    res.end(png);
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    const answer = await http.getBytes(`http://127.0.0.1:${port}/a.png`, { maxBytes: 1e7, timeoutMs: 5000 });
+    assert.equal(answer.bytes.length, png.length);
+    assert.equal(answer.bytes.toString('hex', 0, 4), '89504e47');
+    assert.match(answer.contentType, /image\/png/);
+  } finally {
+    server.close();
+  }
+});
+
+await check('getBytes follows one redirect and stops a loop', async () => {
+  const server = createServer((req, res) => {
+    if (req.url === '/a') {
+      res.writeHead(302, { location: '/b' });
+      res.end();
+      return;
+    }
+    if (req.url === '/loop') {
+      res.writeHead(302, { location: '/loop' });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'image/gif' });
+    res.end('GIF89a');
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    const answer = await http.getBytes(`http://127.0.0.1:${port}/a`, { maxBytes: 1e7, timeoutMs: 5000 });
+    assert.equal(answer.bytes.toString(), 'GIF89a');
+    let caught;
+    try {
+      await http.getBytes(`http://127.0.0.1:${port}/loop`, { maxBytes: 1e7, timeoutMs: 5000, redirects: 2 });
+    } catch (error) {
+      caught = error;
+    }
+    assert.match(caught?.message ?? '', /重定向/);
+  } finally {
+    server.close();
+  }
+});
+
+await check('getBytes refuses a payload over the cap', async () => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'image/png' });
+    res.end(Buffer.alloc(4096, 1));
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    let caught;
+    try {
+      await http.getBytes(`http://127.0.0.1:${port}/big.png`, { maxBytes: 1024, timeoutMs: 5000 });
+    } catch (error) {
+      caught = error;
+    }
+    assert.equal(caught?.tooLarge !== undefined, true);
+  } finally {
+    server.close();
+  }
+});
+
+await check('a local http URL is downloaded, not handed to the endpoint', async () => {
+  const png = await readFile(join(root, 'dev', 'fixture.png'));
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'image/png' });
+    res.end(png);
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    const loaded = await image.loadImage(`http://127.0.0.1:${port}/a.png`, { maxBytes: 1e7, timeoutMs: 5000 });
+    assert.equal(loaded.source, 'url');
+    assert.equal(loaded.mediaType, 'image/png');
+    assert.match(loaded.url, /^data:image\/png;base64,/);
+    assert.equal(loaded.bytes, png.length);
+  } finally {
+    server.close();
+  }
 });
 
 await rm(home, { recursive: true, force: true });
