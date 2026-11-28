@@ -56,6 +56,35 @@ console.log(`endpoint ${store.DEFAULT_BASE_URL}`);
 await attempt('glm-4.6v-flash', { path: file, prompt: '这张图片里的字母是什么？只回答字母。' });
 await attempt('glm-4v-flash', { path: file, model: 'glm-4v-flash', prompt: '这张图片里的字母是什么？只回答字母。' });
 await attempt('fallback chain', { path: file, prompt: '图中主色是什么？' });
+await attempt('ocr mode', { path: file, mode: 'ocr' });
+
+// A real page, when one is on hand: the audit path is the one with the most
+// moving parts (probes, JSON extraction, bbox normalization).
+const sample = process.env.GLM_VISION_AUDIT_IMAGE;
+if (sample !== undefined && sample !== '') {
+  try {
+    const value = await readImageAudit(sample);
+    console.log(`  ok   audit → ${value.defects.length} finding(s), probes ${value.probes.map((p) => p.probe).join(',')}`);
+    for (const defect of value.defects.slice(0, 3)) {
+      console.log(`        [${defect.severity}] ${defect.type}: ${defect.element} @ ${JSON.stringify(defect.bbox ?? null)}`);
+    }
+  } catch (error) {
+    if (error.code === 'BUSY') console.log(`  busy audit: ${error.message}`);
+    else {
+      failures.push('audit');
+      console.log(`  FAIL audit: ${error.code ?? ''} ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Run the audit mode against one local page.
+ * @param {string} path image path.
+ * @returns {Promise<object>} the report.
+ */
+async function readImageAudit(path) {
+  return read.readImage({ get: () => undefined }, { path, mode: 'audit', probes: ['occlusion', 'clip'], cache: false });
+}
 
 await rm(home, { recursive: true, force: true });
 if (failures.length > 0) {

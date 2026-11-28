@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GLM image reading",
-    "description": "Gives the agent a tool that reads images with Zhipu's free vision models: glm-4.6v-flash first, glm-4v-flash while it is busy. Configure the endpoint and API key once under Settings → Image reading."
+    "description": "Gives the agent a tool that reads images with Zhipu's free vision models: glm-4.6v-flash first, glm-4v-flash while it is busy. Three modes (ask / transcribe / layout audit), multi-image comparison and batch reads for a whole deck, including a check for slide layout defects. Configure the endpoint and API key once under Settings → Image reading."
   }
 }

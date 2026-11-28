@@ -1,6 +1,6 @@
 {
   "name": "dsh-glm-free-image-read",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Read images through Zhipu GLM free vision models from DeepSeek Harness: one agent tool (glm-4.6v-flash, falling back to glm-4v-flash) plus a settings page for endpoint and API key.",
   "license": "MIT",

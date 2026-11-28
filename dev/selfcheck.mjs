@@ -83,12 +83,16 @@ const png = Buffer.from(
 const pngPath = join(home, 'tiny.png');
 await writeFile(pngPath, png);
 
-await check('local file becomes a data URL', async () => {
+await check('local file becomes bare base64, with its pixel size', async () => {
   const loaded = await image.loadImage(pngPath, { maxBytes: 1024 * 1024, timeoutMs: 5000 });
   assert.equal(loaded.source, 'file');
   assert.equal(loaded.mediaType, 'image/png');
-  assert.ok(loaded.url.startsWith('data:image/png;base64,'));
+  // The endpoint rejects the `data:` spelling on the 4.6V models (error 1214),
+  // so the wire form is the bare base64 of the bytes.
+  assert.equal(loaded.url, png.toString('base64'));
   assert.equal(loaded.bytes, png.length);
+  assert.equal(loaded.width, 1);
+  assert.equal(loaded.height, 1);
 });
 
 await check('file: URL works', async () => {
@@ -96,11 +100,12 @@ await check('file: URL works', async () => {
   assert.equal(loaded.mediaType, 'image/png');
 });
 
-await check('a data: URL passes through', async () => {
+await check('a data: URL is accepted and re-sent as bare base64', async () => {
   const url = `data:image/png;base64,${png.toString('base64')}`;
   const loaded = await image.loadImage(url, { maxBytes: 1024 * 1024, timeoutMs: 5000 });
   assert.equal(loaded.source, 'data');
-  assert.equal(loaded.url, url);
+  assert.equal(loaded.url, png.toString('base64'));
+  assert.equal(loaded.bytes, png.length);
 });
 
 await check('a missing file reports NOT_FOUND', async () => {
@@ -110,12 +115,12 @@ await check('a missing file reports NOT_FOUND', async () => {
   );
 });
 
-await check('a non-image reports BAD_IMAGE', async () => {
+await check('a non-image reports UNSUPPORTED_FORMAT', async () => {
   const text = join(home, 'note.txt');
   await writeFile(text, 'hello');
   await assert.rejects(
     () => image.loadImage(text, { maxBytes: 1024, timeoutMs: 1000 }),
-    (error) => error.code === 'BAD_IMAGE',
+    (error) => error.code === 'UNSUPPORTED_FORMAT',
   );
 });
 
@@ -235,10 +240,12 @@ await check('a failure renders as readable text', async () => {
   assert.match(blocks[0].text, /识图失败 NO_KEY/);
 });
 
-await check('the schema requires only path', async () => {
+await check('the schema requires nothing: mode and paths are both optional', async () => {
   const tool = visionTool(ctxNoCredentials, 'x');
-  assert.deepEqual(tool.parameters.required, ['path']);
+  assert.deepEqual(tool.parameters.required, []);
   assert.equal(tool.name, 'x');
+  assert.ok(Array.isArray(tool.parameters.properties.mode.enum));
+  assert.ok(tool.parameters.properties.paths.type === 'array');
 });
 
 console.log('routes');
@@ -367,6 +374,490 @@ await check('the tool result survives the lossless check on success', async () =
 await check('the tool result survives the lossless check on failure', async () => {
   const value = await runToolWithStub('no-key');
   assertLossless(value, 'value');
+});
+
+console.log('paths');
+
+const paths = await import('../lib/paths.js');
+
+await check('a relative path resolves against the session directory', () => {
+  const resolved = paths.resolveImagePath('out/page.png', '/work/session');
+  assert.equal(resolved.path, '/work/session/out/page.png');
+  assert.equal(resolved.relative, true);
+});
+
+await check('dot-dot collapses and the tried list names the absolute path', () => {
+  const resolved = paths.resolveImagePath('../a/b.png', '/work/session/deep');
+  assert.equal(resolved.path, '/work/session/a/b.png');
+  assert.ok(resolved.tried.includes('/work/session/a/b.png'));
+});
+
+await check('an absolute path is left alone', () => {
+  const resolved = paths.resolveImagePath('/data/x.png', '/work/session');
+  assert.equal(resolved.path, '/data/x.png');
+  assert.equal(resolved.relative, false);
+});
+
+await check('a missing file names the absolute path it tried', async () => {
+  await assert.rejects(
+    () => image.loadImage('nope/missing.png', { maxBytes: 1024, timeoutMs: 1000, cwd: '/tmp/session' }),
+    (error) => error.code === 'NOT_FOUND' && error.message.includes('/tmp/session/nope/missing.png'),
+  );
+});
+
+await check('a document extension asks for a conversion instead of guessing', async () => {
+  await assert.rejects(
+    () => image.loadImage('deck.pptx', { maxBytes: 1024, timeoutMs: 1000, cwd: '/tmp/session' }),
+    (error) => error.code === 'NEEDS_CONVERSION' && /soffice/.test(error.message),
+  );
+});
+
+console.log('guard');
+
+const guard = await import('../lib/guard.js');
+
+await check('loopback, metadata and private addresses are refused', async () => {
+  for (const url of ['http://127.0.0.1/a.png', 'http://localhost/a.png', 'http://169.254.169.254/x', 'http://10.0.0.5/x', 'http://192.168.1.1/x', 'http://[::1]/x']) {
+    const verdict = await guard.checkUrl(url);
+    assert.equal(verdict.ok, false, `${url} should be refused`);
+    assert.equal(verdict.code, 'SSRF_BLOCKED', `${url} code`);
+  }
+});
+
+await check('a non-http scheme and a malformed URL are refused as BAD_URL', async () => {
+  assert.equal((await guard.checkUrl('ftp://example.com/a.png')).code, 'BAD_URL');
+  assert.equal((await guard.checkUrl('not a url')).code, 'BAD_URL');
+  assert.equal((await guard.checkUrl('http://user:pw@example.com/a.png')).code, 'BAD_URL');
+});
+
+await check('the guard can be opened for a deliberate local read', async () => {
+  const verdict = await guard.checkUrl('http://127.0.0.1:8080/a.png', { allowPrivate: true });
+  assert.equal(verdict.ok, true);
+});
+
+await check('a public address passes', async () => {
+  const verdict = await guard.checkUrl('https://93.184.216.34/a.png');
+  assert.equal(verdict.ok, true);
+});
+
+console.log('inspect');
+
+const inspect = await import('../lib/inspect.js');
+
+await check('PNG size comes from IHDR', () => {
+  const size = inspect.imageSize(png);
+  assert.deepEqual(size, { width: 1, height: 1 });
+});
+
+await check('GIF size comes from the screen descriptor', () => {
+  const gif = Buffer.from('474946383961' + 'c8004000' + 'f0' + '00' + '00' + '0000000000', 'hex');
+  assert.deepEqual(inspect.imageSize(gif), { width: 200, height: 64 });
+});
+
+await check('JPEG size comes from the start-of-frame marker', () => {
+  // SOI, APP0 (length 16), then SOF0 with height 480 and width 640.
+  const jpeg = Buffer.concat([
+    Buffer.from('ffd8', 'hex'),
+    Buffer.from('ffe0' + '0010' + '4a46494600010100000100010000', 'hex'),
+    Buffer.from('ffc0' + '0011' + '08' + '01e0' + '0280' + '03', 'hex'),
+  ]);
+  assert.deepEqual(inspect.imageSize(jpeg), { width: 640, height: 480 });
+});
+
+await check('an unknown format reports no size instead of throwing', () => {
+  assert.equal(inspect.imageSize(Buffer.from('not an image at all, really')), undefined);
+  assert.equal(inspect.imageSize(Buffer.alloc(0)), undefined);
+});
+
+console.log('probes');
+
+const probes = await import('../lib/probes.js');
+
+await check('a fenced JSON block is extracted even with prose after it', () => {
+  const answer = '第一张图有遮挡。\n```json\n{"found":true,"items":[{"element":"标题"}]}\n```\n补充说明：以上。';
+  assert.equal(probes.extractJson(answer).found, true);
+});
+
+await check('the last block wins when the model repeats itself', () => {
+  const answer = '```json\n{"found":true,"items":[{"element":"a"}]}\n```\n修正后：\n```json\n{"found":false,"items":[]}\n```';
+  assert.equal(probes.extractJson(answer).found, false);
+});
+
+await check('a bare object with trailing prose is still parsed', () => {
+  const answer = '{"holds":false,"reason":"证据不支持"} 就这样。';
+  assert.equal(probes.extractJson(answer).holds, false);
+});
+
+await check('an unparseable answer yields undefined rather than throwing', () => {
+  assert.equal(probes.extractJson('我不能回答这个问题。'), undefined);
+  assert.equal(probes.extractJson(''), undefined);
+});
+
+await check('a bbox is normalized, clamped and kept inside the page', () => {
+  assert.deepEqual(probes.clampBox([0.1, 0.2, 0.3, 0.4]), [0.1, 0.2, 0.3, 0.4]);
+  assert.deepEqual(probes.clampBox([10, 20, 30, 40]), [0.1, 0.2, 0.3, 0.4]);
+  assert.deepEqual(probes.clampBox([0.9, 0.9, 0.9, 0.9]), [0.9, 0.9, 0.1, 0.1]);
+  assert.deepEqual(probes.clampBox([-1, -1, -1, -1]), [0, 0, 0, 0]);
+});
+
+await check('a defect keeps only the members the contract promises', () => {
+  const defect = probes.toDefect({ element: 'x'.repeat(300), severity: 'catastrophic', bbox: [0.1, 0.1, 0.2, 0.2], extra: 1 }, 'occlusion');
+  assert.equal(defect.type, 'occlusion');
+  assert.equal(defect.severity, 'major');
+  assert.equal(defect.element.length, 120);
+  assert.deepEqual(defect.bbox, [0.1, 0.1, 0.2, 0.2]);
+  assert.equal(defect.extra, undefined);
+});
+
+await check('every default probe has a question and a schema', () => {
+  for (const id of probes.DEFAULT_PROBES) {
+    assert.ok(probes.PROBES[id], id);
+    assert.ok(probes.probePrompt(id).includes('```json'), id);
+  }
+});
+
+console.log('cache');
+
+const cache = await import('../lib/cache.js');
+
+await check('a key changes with the prompt, model, mode and probes', () => {
+  const base = { prompt: 'q', model: 'm', mode: 'describe', probes: [], counterCheck: false };
+  assert.equal(cache.cacheKey([png], base), cache.cacheKey([png], base));
+  assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, prompt: 'other' }));
+  assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, model: 'm2' }));
+  assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, mode: 'audit' }));
+  assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, probes: ['clip'] }));
+});
+
+await check('put then get returns a copy, and clear empties it', () => {
+  cache.clear();
+  const key = cache.cacheKey([png], { prompt: 'q', model: 'm' });
+  cache.put(key, { text: 'hello', nested: { a: 1 } });
+  const hit = cache.get(key);
+  assert.equal(hit.text, 'hello');
+  hit.nested.a = 2;
+  assert.equal(cache.get(key).nested.a, 1, 'the stored value must not be shared');
+  assert.equal(cache.size(), 1);
+  cache.clear();
+  assert.equal(cache.get(key), undefined);
+});
+
+console.log('read behaviours');
+
+/**
+ * A stub endpoint that answers a JSON envelope whose content is chosen by the
+ * prompt, and that can refuse a model by code.
+ * @param {{refuseBusy?: string[], contentFor?: (prompt: string, model: string) => string}} plan stub behaviour.
+ * @returns {Promise<{url: string, calls: object[], close: () => void}>} the stub.
+ */
+async function stubEndpoint(plan) {
+  const calls = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      const parsed = JSON.parse(body);
+      const model = parsed.model;
+      const text = parsed.messages[parsed.messages.length - 1].content.filter((p) => p.type === 'text')[0]?.text ?? '';
+      calls.push({ model, prompt: text, body: parsed });
+      if (Array.isArray(plan.refuseBusy) && plan.refuseBusy.includes(model)) {
+        res.writeHead(429, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { code: '1305', message: '该模型当前访问量过大' } }));
+        return;
+      }
+      const content = plan.contentFor === undefined ? 'OK' : plan.contentFor(text, model);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ id: 'req-1', model, choices: [{ message: { content }, finish_reason: 'stop' }], usage: { total_tokens: 1 } }));
+    });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  return { url: `http://127.0.0.1:${port}/api/paas/v4`, calls, close: () => server.close() };
+}
+
+await check('audit merges probe findings and keeps only real bboxes', async () => {
+  const stub = await stubEndpoint({
+    contentFor: (prompt) =>
+      prompt.includes('几何关系')
+        ? '有。\n```json\n{"found":true,"items":[{"element":"标题","bbox":[0.1,0.1,0.5,0.2],"severity":"major","evidence":"箭头压住标题"}]}\n```'
+        : '没有。\n```json\n{"found":false,"items":[]}\n```',
+  });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      mode: 'audit',
+      probes: ['occlusion', 'clip'],
+      cache: false,
+    });
+    assert.equal(value.mode, 'audit');
+    assert.equal(value.defects.length, 1);
+    assert.equal(value.defects[0].type, 'occlusion');
+    assert.deepEqual(value.defects[0].bbox, [0.1, 0.1, 0.5, 0.2]);
+    assert.deepEqual(value.severityCounts, { blocker: 0, major: 1, minor: 0 });
+    assert.equal(value.probes.length, 2);
+    assert.equal(value.score, null);
+    assert.equal(stub.calls.length, 2, 'one request per probe');
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '', fallbackModel: 'glm-4v-flash' });
+  }
+});
+
+await check('the counter-check drops a finding the model retracts', async () => {
+  const stub = await stubEndpoint({
+    contentFor: (prompt) => {
+      if (prompt.includes('不要附和')) return '不成立。\n```json\n{"holds":false,"reason":"看不到遮挡"}\n```';
+      return '有。\n```json\n{"found":true,"items":[{"element":"标题","bbox":[0,0,1,1],"severity":"major","evidence":"x"}]}\n```';
+    },
+  });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      mode: 'audit',
+      probes: ['occlusion'],
+      counterCheck: true,
+      cache: false,
+    });
+    assert.equal(value.defects.length, 0, 'the retracted finding must be dropped');
+    assert.ok(value.uncertainty.some((note) => note.includes('反问后不成立')));
+    assert.equal(stub.calls.length, 2);
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '', fallbackModel: 'glm-4v-flash' });
+  }
+});
+
+await check('a busy primary falls back and the reading says it is degraded', async () => {
+  const stub = await stubEndpoint({ refuseBusy: ['glm-4.6v-flash'] });
+  try {
+    await store.writeConfig({
+      apiKey: 'k',
+      baseUrl: stub.url,
+      model: 'glm-4.6v-flash',
+      fallbackModel: 'glm-4v-flash',
+      retries: 0,
+    });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      cache: false,
+    });
+    assert.equal(value.degraded, true);
+    assert.equal(value.model, 'glm-4v-flash');
+    assert.match(value.fallbackReason, /1305|BUSY/);
+    assert.equal(value.attempts.length, 1);
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '', model: 'glm-4.6v-flash', retries: 2 });
+  }
+});
+
+await check('retries back off on the same model before any fallback', async () => {
+  let refusals = 2;
+  const calls = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      calls.push(JSON.parse(body).model);
+      if (refusals > 0) {
+        refusals -= 1;
+        res.writeHead(429, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { code: '1305', message: 'busy' } }));
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ model: 'glm-4.6v-flash', choices: [{ message: { content: 'eventually' } }] }));
+    });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address();
+  try {
+    await store.writeConfig({
+      apiKey: 'k',
+      baseUrl: `http://127.0.0.1:${port}/api/paas/v4`,
+      model: 'glm-4.6v-flash',
+      fallbackModel: 'glm-4v-flash',
+    });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      retries: 3,
+      cache: false,
+    });
+    assert.equal(value.text, 'eventually');
+    assert.equal(value.degraded, false, 'the primary recovered, so this is not a fallback');
+    assert.equal(calls.length, 3, 'two refusals then the answer');
+    assert.equal(value.attempts.length, 2);
+    assert.ok(value.attempts.every((entry) => entry.model === 'glm-4.6v-flash'));
+  } finally {
+    await new Promise((done) => {
+      server.close(done);
+    });
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('requireModel refuses to fall back', async () => {
+  const stub = await stubEndpoint({ refuseBusy: ['glm-4.6v-flash'] });
+  try {
+    await store.writeConfig({
+      apiKey: 'k',
+      baseUrl: stub.url,
+      model: 'glm-4.6v-flash',
+      fallbackModel: 'glm-4v-flash',
+      retries: 0,
+    });
+    await assert.rejects(
+      () => read.readImage({ get: () => undefined }, {
+        path: join(root, 'dev', 'fixture.png'),
+        requireModel: true,
+        cache: false,
+      }),
+      (error) => error.code === 'BUSY' && Array.isArray(error.attempts) && error.attempts.length === 1,
+    );
+    assert.equal(stub.calls.length, 1, 'no second model was tried');
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('the same reading twice is served from the cache', async () => {
+  cache.clear();
+  const stub = await stubEndpoint({ contentFor: () => 'GLM' });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '', cache: true });
+    const first = await read.readImage({ get: () => undefined }, { path: join(root, 'dev', 'fixture.png') });
+    const second = await read.readImage({ get: () => undefined }, { path: join(root, 'dev', 'fixture.png') });
+    assert.equal(first.cacheHit, undefined);
+    assert.equal(second.cacheHit, true);
+    assert.equal(second.text, 'GLM');
+    assert.equal(stub.calls.length, 1, 'the second call must not reach the endpoint');
+  } finally {
+    cache.clear();
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '', cache: true });
+  }
+});
+
+await check('two images go out in one request, in the given order', async () => {
+  const stub = await stubEndpoint({ contentFor: () => '两张图' });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImage({ get: () => undefined }, {
+      paths: [join(root, 'dev', 'fixture.png'), join(root, 'dev', 'fixture.png')],
+      cache: false,
+    });
+    assert.equal(value.images.length, 2);
+    const parts = stub.calls[0].body.messages[0].content;
+    assert.equal(parts.filter((p) => p.type === 'image_url').length, 2);
+    assert.match(parts[parts.length - 1].text, /2 张图片/);
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('a batch reads every image and survives one failure', async () => {
+  const stub = await stubEndpoint({ contentFor: () => 'GLM' });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImages({ get: () => undefined }, {
+      paths: [join(root, 'dev', 'fixture.png'), join(root, 'dev', 'missing.png')],
+      concurrency: 2,
+    });
+    assert.equal(value.ok, 1);
+    assert.equal(value.failed, 1);
+    assert.equal(value.results[0].ok, true);
+    assert.equal(value.results[1].ok, false);
+    assert.equal(value.results[1].code, 'NOT_FOUND');
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('an unknown mode is a BAD_MODE, before any request', async () => {
+  await assert.rejects(
+    () => read.readImage({ get: () => undefined }, { path: join(root, 'dev', 'fixture.png'), mode: 'vibes' }),
+    (error) => error.code === 'BAD_MODE',
+  );
+});
+
+await check('ocr mode asks for a transcription, not a description', async () => {
+  const stub = await stubEndpoint({ contentFor: () => 'GLM' });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      mode: 'ocr',
+      cache: false,
+    });
+    assert.equal(value.mode, 'ocr');
+    assert.match(value.prompt, /转录/);
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('majority voting keeps a finding that survives two of three runs', async () => {
+  let run = 0;
+  const stub = await stubEndpoint({
+    contentFor: () => {
+      run += 1;
+      // Answers "found" on runs 1 and 2, "none" on run 3 — the same finding
+      // twice, reworded the second time.
+      if (run === 3) return '没有。\n```json\n{"found":false,"items":[]}\n```';
+      const element = run === 1 ? '标题卡片' : '标题 卡片';
+      return `有。\n\`\`\`json\n{"found":true,"items":[{"element":"${element}","bbox":[0.1,0.1,0.2,0.2],"severity":"major","evidence":"x"}]}\n\`\`\``;
+    },
+  });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      mode: 'audit',
+      probes: ['occlusion'],
+      votes: 3,
+      cache: false,
+    });
+    assert.equal(stub.calls.length, 3, 'three runs');
+    assert.equal(value.defects.length, 1, 'the reworded finding must merge, not duplicate');
+    assert.equal(value.probes[0].votes, 3);
+    assert.equal(value.probes[0].foundVotes, 2);
+    assert.ok(value.agreement > 0.6 && value.agreement < 1, `agreement ${value.agreement}`);
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
+});
+
+await check('a finding reported once in three runs is dropped', async () => {
+  let run = 0;
+  const stub = await stubEndpoint({
+    contentFor: () => {
+      run += 1;
+      if (run === 1) return '有\n```json\n{"found":true,"items":[{"element":"标题卡片","severity":"major","evidence":"x"}]}\n```';
+      return '没有\n```json\n{"found":false,"items":[]}\n```';
+    },
+  });
+  try {
+    await store.writeConfig({ apiKey: 'k', baseUrl: stub.url, model: 'glm-4v-flash', fallbackModel: '' });
+    const value = await read.readImage({ get: () => undefined }, {
+      path: join(root, 'dev', 'fixture.png'),
+      mode: 'audit',
+      probes: ['occlusion'],
+      votes: 3,
+      cache: false,
+    });
+    assert.equal(value.defects.length, 0);
+    assert.ok(value.uncertainty.some((note) => note.includes('未达多数')));
+  } finally {
+    stub.close();
+    await store.writeConfig({ baseUrl: store.DEFAULT_BASE_URL, apiKey: '' });
+  }
 });
 
 console.log('http');
@@ -516,10 +1007,17 @@ await check('a local http URL is downloaded, not handed to the endpoint', async 
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address();
   try {
-    const loaded = await image.loadImage(`http://127.0.0.1:${port}/a.png`, { maxBytes: 1e7, timeoutMs: 5000 });
+    // A loopback URL is refused unless the setting says otherwise, so the
+    // "download rather than hand the URL to the endpoint" path is exercised
+    // with the guard explicitly opened.
+    const loaded = await image.loadImage(`http://127.0.0.1:${port}/a.png`, {
+      maxBytes: 1e7,
+      timeoutMs: 5000,
+      allowPrivateUrls: true,
+    });
     assert.equal(loaded.source, 'url');
     assert.equal(loaded.mediaType, 'image/png');
-    assert.match(loaded.url, /^data:image\/png;base64,/);
+    assert.equal(loaded.url, png.toString('base64'));
     assert.equal(loaded.bytes, png.length);
   } finally {
     server.close();

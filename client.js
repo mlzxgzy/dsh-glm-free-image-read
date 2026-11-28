@@ -56,6 +56,29 @@ window.__ModuleLoader__.load({
         advanced: '高级',
         optional: '可选',
         never: '不重试',
+        retries: '排队重试次数',
+        retriesHint: '主模型排队（1305）时先退避重试几次，再降级。设为 0 表示直接降级。',
+        cache: '复用相同识图结果',
+        cacheHint: '同一张图、同一个问题、同一个模型，第二次直接返回上次结果，不再排队。',
+        privateUrls: '允许读取本机/内网 URL',
+        privateUrlsHint: '默认拒绝 http://127.0.0.1 与内网地址，防止被诱导访问本机服务。读本机图片请直接给文件路径。',
+        mode: '模式',
+        modeDescribe: '描述 / 提问',
+        modeOcr: '只转录文字',
+        modeAudit: '版式检查',
+        modeHint: '版式检查按缺陷类别逐个提问，默认 4 个类别需要 4 次请求，较慢但能定位问题。',
+        counterCheck: '反问校验',
+        counterCheckHint: '每条结论再问一次「假设它错了」，两次不一致的丢弃。更慢，但结论更可信。',
+        defects: '发现的问题',
+        noDefects: '没有发现可以指出位置的问题。',
+        uncertainty: '不确定',
+        degraded: '已降级到备用模型',
+        cached: '来自缓存',
+        auditNote: '免费模型对细小缺陷会漏检，重要页面仍建议人工过一遍。',
+        statusLine: '状态',
+        ready: '可用',
+        notReady: '缺少 API Key',
+        cacheEntries: '缓存条数',
       },
       en: {
         section: 'Image reading',
@@ -99,6 +122,32 @@ window.__ModuleLoader__.load({
         advanced: 'Advanced',
         optional: 'optional',
         never: 'never',
+        retries: 'Retries while queued',
+        retriesHint: 'Back off and retry the primary model a few times before falling back. 0 falls back at once.',
+        cache: 'Reuse identical readings',
+        cacheHint: 'The same image, question and model returns the previous answer instead of queueing again.',
+        privateUrls: 'Allow loopback and private URLs',
+        privateUrlsHint:
+          'By default http://127.0.0.1 and private ranges are refused, so a URL cannot reach local services. Use a file path for local images.',
+        mode: 'Mode',
+        modeDescribe: 'Describe / ask',
+        modeOcr: 'Transcribe only',
+        modeAudit: 'Layout check',
+        modeHint:
+          'The layout check asks one question per defect class: four requests by default, slower but able to point at the problem.',
+        counterCheck: 'Counter-check each finding',
+        counterCheckHint:
+          'Re-asks each finding as "what if this were wrong" and drops what does not survive. Slower, more trustworthy.',
+        defects: 'Findings',
+        noDefects: 'Nothing it could point at was found.',
+        uncertainty: 'Uncertain',
+        degraded: 'fell back to the secondary model',
+        cached: 'from cache',
+        auditNote: 'The free model misses small defects; still worth a human pass on important pages.',
+        statusLine: 'Status',
+        ready: 'ready',
+        notReady: 'no API key',
+        cacheEntries: 'Cached readings',
       },
     };
 
@@ -247,7 +296,7 @@ window.__ModuleLoader__.load({
         var [view, setView] = useState(null);
         var [draft, setDraft] = useState(null);
         var [keyDraft, setKeyDraft] = useState('');
-        var [test, setTest] = useState({ path: '', prompt: '' });
+        var [test, setTest] = useState({ path: '', prompt: '', mode: 'describe', counterCheck: false });
         var [testState, setTestState] = useState({ busy: false, result: null, error: '' });
 
         async function load() {
@@ -323,7 +372,12 @@ window.__ModuleLoader__.load({
           try {
             var result = await call('/glm-free-image-read/test', {
               method: 'POST',
-              body: JSON.stringify({ path: test.path, prompt: test.prompt }),
+              body: JSON.stringify({
+                path: test.path,
+                prompt: test.prompt,
+                mode: test.mode,
+                counterCheck: test.counterCheck === true,
+              }),
             });
             if (result.ok === false) {
               setTestState({ busy: false, result: null, error: (result.code ? result.code + '：' : '') + result.message });
@@ -517,6 +571,61 @@ window.__ModuleLoader__.load({
 
             h(
               'div',
+              { style: css.row },
+              h('span', { style: css.label }, t.retries),
+              h('input', {
+                style: Object.assign({}, css.input, { width: 100 }),
+                type: 'number',
+                min: 0,
+                max: 3,
+                step: 1,
+                value: String(draft.retries === undefined ? 2 : draft.retries),
+                onChange: function (event) {
+                  var count = Number(event.target.value);
+                  if (Number.isFinite(count) && count >= 0) field('retries', Math.round(count));
+                },
+              }),
+              h('span', { style: css.hint }, t.retriesHint),
+            ),
+
+            h(
+              'div',
+              { style: css.row },
+              h(
+                'label',
+                { style: Object.assign({}, css.inline, { cursor: 'pointer' }) },
+                h('input', {
+                  type: 'checkbox',
+                  checked: draft.cache !== false,
+                  onChange: function (event) {
+                    field('cache', event.target.checked);
+                  },
+                }),
+                h('span', { style: css.label }, t.cache),
+              ),
+              h('span', { style: css.hint }, t.cacheHint),
+            ),
+
+            h(
+              'div',
+              { style: css.row },
+              h(
+                'label',
+                { style: Object.assign({}, css.inline, { cursor: 'pointer' }) },
+                h('input', {
+                  type: 'checkbox',
+                  checked: draft.allowPrivateUrls === true,
+                  onChange: function (event) {
+                    field('allowPrivateUrls', event.target.checked);
+                  },
+                }),
+                h('span', { style: css.label }, t.privateUrls),
+              ),
+              h('span', { style: css.hint }, t.privateUrlsHint),
+            ),
+
+            h(
+              'div',
               { style: css.foot },
               h(
                 'button',
@@ -572,6 +681,44 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: css.row },
+              h('span', { style: css.label }, t.mode),
+              h(
+                'select',
+                {
+                  style: css.input,
+                  value: test.mode,
+                  onChange: function (event) {
+                    setTest(function (current) {
+                      return Object.assign({}, current, { mode: event.target.value });
+                    });
+                  },
+                },
+                h('option', { key: 'describe', value: 'describe' }, t.modeDescribe),
+                h('option', { key: 'ocr', value: 'ocr' }, t.modeOcr),
+                h('option', { key: 'audit', value: 'audit' }, t.modeAudit),
+              ),
+              test.mode === 'audit'
+                ? h(
+                    'label',
+                    { style: Object.assign({}, css.inline, { cursor: 'pointer' }) },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: test.counterCheck === true,
+                      onChange: function (event) {
+                        setTest(function (current) {
+                          return Object.assign({}, current, { counterCheck: event.target.checked });
+                        });
+                      },
+                    }),
+                    h('span', { style: css.hint }, t.counterCheck),
+                  )
+                : null,
+              h('span', { style: css.hint }, t.modeHint),
+            ),
+
+            h(
+              'div',
+              { style: css.row },
               h('span', { style: css.label }, t.testPrompt),
               h('input', {
                 style: css.input,
@@ -602,27 +749,66 @@ window.__ModuleLoader__.load({
                 ? h('span', { style: Object.assign({}, css.status, css.bad) }, testState.error)
                 : null,
             ),
-            testState.result
-              ? h(
-                  'div',
-                  null,
-                  h('div', { style: css.result }, testState.result.text),
-                  h(
-                    'div',
-                    { style: Object.assign({}, css.code, { marginTop: 8 }) },
-                    testState.result.model +
-                      (testState.result.bytes
-                        ? ' · ' + Math.round(testState.result.bytes / 1024) + ' KB'
-                        : '') +
-                      (testState.result.elapsedMs
-                        ? ' · ' + (testState.result.elapsedMs / 1000).toFixed(1) + ' s'
-                        : ''),
-                  ),
-                )
-              : null,
+            testState.result ? renderTestResult(h, t, css, testState.result) : null,
           ),
         );
       };
+    }
+
+    /**
+     * The "try it" result: the answer, any audit findings, and the call metadata.
+     * @param {Function} h React.createElement.
+     * @param {object} t copy.
+     * @param {object} css styles.
+     * @param {object} result a successful read.
+     * @returns {object} a React node.
+     */
+    function renderTestResult(h, t, css, result) {
+      var meta = [result.model || ''];
+      if (result.mode && result.mode !== 'describe') meta.push(result.mode);
+      var image = result.images && result.images[0];
+      if (image) {
+        if (image.width && image.height) meta.push(image.width + '×' + image.height);
+        if (image.bytes) meta.push(Math.round(image.bytes / 1024) + ' KB');
+      }
+      if (result.elapsedMs) meta.push((result.elapsedMs / 1000).toFixed(1) + ' s');
+      if (result.cacheHit === true) meta.push(t.cached);
+      if (result.degraded === true) meta.push(t.degraded);
+
+      var defects = Array.isArray(result.defects) ? result.defects : [];
+
+      return h(
+        'div',
+        null,
+        h('div', { style: css.result }, result.text),
+        defects.length > 0
+          ? h(
+              'div',
+              { style: { marginTop: 12 } },
+              h('div', { style: Object.assign({}, css.label, { marginBottom: 6 }) }, t.defects + '（' + defects.length + '）'),
+              defects.map(function (defect, index) {
+                var box = Array.isArray(defect.bbox) ? ' @ ' + defect.bbox.join(', ') : '';
+                return h(
+                  'div',
+                  { key: 'd' + index, style: Object.assign({}, css.code, { marginBottom: 6 }) },
+                  '[' + defect.severity + '] ' + defect.type + '：' + defect.element + box + '\n' + (defect.evidence || ''),
+                );
+              }),
+              h('div', { style: Object.assign({}, css.hint, { marginTop: 6 }) }, t.auditNote),
+            )
+          : null,
+        Array.isArray(result.uncertainty) && result.uncertainty.length > 0
+          ? h(
+              'div',
+              { style: { marginTop: 10 } },
+              h('div', { style: css.label }, t.uncertainty),
+              result.uncertainty.map(function (note, index) {
+                return h('div', { key: 'u' + index, style: css.hint }, note);
+              }),
+            )
+          : null,
+        h('div', { style: Object.assign({}, css.code, { marginTop: 8 }) }, meta.filter(Boolean).join(' · ')),
+      );
     }
 
     /**

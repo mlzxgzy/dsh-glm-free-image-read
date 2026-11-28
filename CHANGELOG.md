@@ -2,6 +2,39 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0] - 2026-11-29
+
+针对「用 `glm_read_image` 做课件版式验收」的实测反馈做的一轮加固。核心结论写进了 README：这个工具能定位问题，不能当判据。
+
+### 新增
+
+- `mode`：`describe`（默认）、`ocr`（只转录）、`audit`（版式质检，逐缺陷类别提问，返回带归一化 `bbox` 的 `defects`）。
+- `probes` / `counterCheck` / `votes`：选择要检查的缺陷类别（`occlusion` / `clip` / `overlap` / `contrast` / `tiny_text` / `decoration`）；每条结论可再反问一次（`counterCheck`）并丢弃经不起反问的；每个探测项可重复跑 1–3 次（`votes`），只保留多数次出现的结论，返回 `agreement`。
+- `paths`：一次调用读多张图（改前/改后、连续页），答复里要求分别描述并指出差异。
+- `batch` + `concurrency`：批量读整本课件，单张失败不影响其余，返回每张一条结果。
+- `requireModel`：指定模型不可用时直接报错，不再静默降级。
+- `retries`（设置项与工具参数）：容量类失败先按 2s / 5s / 10s 退避重试，再走备用模型；返回 `degraded` 与 `fallbackReason`。
+- `cache`：同图、同问题、同模型直接返回上次结果（`cacheHit: true`），设置变更时自动清空。
+- `seed`：工具固定 `temperature: 0`，可再给随机种子，便于复现。
+- 相对路径按**会话工作目录**解析，与其他文件工具一致；`NOT_FOUND` 会列出尝试过的绝对路径。
+- 错误码化：`NOT_FOUND` / `NOT_IMAGE` / `UNSUPPORTED_FORMAT` / `NEEDS_CONVERSION` / `TOO_LARGE` / `SSRF_BLOCKED` / `BAD_URL` / `BAD_MODE` / `PERMISSION` 等，`message` 附可执行的修正方法（例如 `.pptx` 给出 `soffice` + `pdftoppm` 命令）。
+- 返回 `images`（来源、字节数、`width`/`height`，从文件头读）、`elapsedMs`、`attempts`、`requestId`。
+- `GET /glm-free-image-read/status`：Key 是否配置、可选模型与探测项、缓存条数、实际请求地址，不消耗模型额度。
+- 远程 URL 的 SSRF 防护：拒绝回环、私网、链路本地（含云元数据）与解析到这些地址的主机名；可在设置里显式放开。
+- 设置页新增：排队重试次数、复用缓存、允许本机 URL；「试一下」增加模式选择与 `audit` 结果展示。
+
+### 变更
+
+- 字段名统一：`source` / `bytes` / `mediaType` 收进 `images[]`，`attempts` 记录每次重试。
+- `data:` URL 与本地文件在发送前都转成**裸 base64**（接口在 4.6V 上会以 `1214` 拒绝 `data:` 前缀）。
+- `ocr` 模式不再强制 `response_format: json_object`（会把转录包成 `{"answer":"…"}`）。
+- `audit` 不提供分数：实测模型给损坏页 9/10、干净页 7/10。
+
+### 修复
+
+- `audit` 的探测词改成几何/比例式措辞：是非问句（"有没有遮挡"）在明显有遮挡的页面上也答"没有"；"深色图形覆盖卡片多少比例"能答对。
+- 探测项的原始回答保留在 `probes[].answer`，并新增 `unstable`：探测项互相矛盾时置 `true`。
+
 ## [1.0.0] - 2026-11-28
 
 首个公开版本。
