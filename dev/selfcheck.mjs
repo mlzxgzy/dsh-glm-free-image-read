@@ -527,6 +527,7 @@ await check('a key changes with the prompt, model, mode and probes', () => {
   assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, model: 'm2' }));
   assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, mode: 'audit' }));
   assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, probes: ['clip'] }));
+  assert.notEqual(cache.cacheKey([png], base), cache.cacheKey([png], { ...base, votes: 3 }));
 });
 
 await check('put then get returns a copy, and clear empties it', () => {
