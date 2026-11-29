@@ -1,52 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="470" viewBox="0 0 720 470" role="img" aria-label="GLM 图片识图设置页线框示意图">
-  <rect width="720" height="470" fill="#f7f8fa"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="504" viewBox="0 0 720 504" role="img" aria-label="GLM 图片识图设置页线框示意图">
+  <rect width="720" height="504" fill="#f7f8fa"/>
   <text x="28" y="34" font-family="system-ui, -apple-system, 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#111827">设置 · 图片识图（线框示意）</text>
 
   <!-- card 1 -->
-  <rect x="28" y="52" width="664" height="300" rx="10" fill="#fff" stroke="#e5e7eb"/>
+  <rect x="28" y="52" width="664" height="330" rx="10" fill="#fff" stroke="#e5e7eb"/>
   <text x="48" y="82" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="14" font-weight="600" fill="#111827">图片识图（GLM 免费视觉模型）</text>
   <text x="48" y="102" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#6b7280">免费 glm-4.6v-flash 优先，繁忙时自动改用 glm-4v-flash。</text>
 
+  <!-- caution strip: the tool tells the model not to use it by default -->
+  <rect x="48" y="112" width="624" height="36" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="58" y="127" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="10.5" fill="#6b7280">这个工具默认不该被主动使用：免费模型会排队（1305），版式判断实测误报很多。</text>
+  <text x="58" y="141" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="10.5" fill="#6b7280">只有你明确要求用它识图时才值得调用；图片已经贴在对话里时，智能体自己看更快。</text>
+
   <g font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#374151">
-    <text x="48" y="134">接口地址</text>
-    <rect x="140" y="120" width="380" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-    <text x="150" y="135" fill="#9ca3af">https://open.bigmodel.cn/api/paas/v4</text>
+    <text x="48" y="174">接口地址</text>
+    <rect x="140" y="160" width="380" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+    <text x="150" y="175" fill="#9ca3af">https://open.bigmodel.cn/api/paas/v4</text>
 
-    <text x="48" y="172">API Key</text>
-    <rect x="140" y="158" width="300" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-    <text x="150" y="173" fill="#9ca3af">••••••••（留空表示不修改）</text>
-    <rect x="450" y="158" width="52" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-    <text x="462" y="173" fill="#6b7280">清除</text>
-    <text x="140" y="194" fill="#15803d">已保存</text>
+    <text x="48" y="212">API Key</text>
+    <rect x="140" y="198" width="300" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+    <text x="150" y="213" fill="#9ca3af">••••••••（留空表示不修改）</text>
+    <rect x="450" y="198" width="52" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+    <text x="462" y="213" fill="#6b7280">清除</text>
+    <text x="140" y="234" fill="#15803d">已保存</text>
 
-    <text x="48" y="222">模型</text>
-    <rect x="140" y="208" width="220" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-    <text x="150" y="223">GLM-4.6V-Flash（免费，推荐）</text>
+    <text x="48" y="262">模型</text>
+    <rect x="140" y="248" width="220" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+    <text x="150" y="263">GLM-4.6V-Flash（免费，推荐）</text>
 
-    <text x="48" y="252">备用模型</text>
-    <rect x="140" y="238" width="220" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-    <text x="150" y="253">GLM-4V-Flash（免费，稳定）</text>
+    <text x="48" y="292">备用模型</text>
+    <rect x="140" y="278" width="220" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+    <text x="150" y="293">GLM-4V-Flash（免费，稳定）</text>
 
-    <rect x="140" y="268" width="12" height="12" rx="3" fill="#fff" stroke="#9ca3af"/>
-    <text x="160" y="279">返回思考过程</text>
-    <text x="248" y="279" fill="#9ca3af">仅 glm-4.6v-flash 支持</text>
+    <rect x="140" y="308" width="12" height="12" rx="3" fill="#fff" stroke="#9ca3af"/>
+    <text x="160" y="319">返回思考过程</text>
+    <text x="248" y="319" fill="#9ca3af">仅 glm-4.6v-flash 支持</text>
 
-    <text x="48" y="304">超时（秒）</text>
-    <rect x="140" y="290" width="60" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-    <text x="152" y="305">60</text>
+    <text x="48" y="344">超时（秒）</text>
+    <rect x="140" y="330" width="60" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+    <text x="152" y="345">60</text>
   </g>
 
-  <rect x="48" y="320" width="62" height="24" rx="6" fill="#2563eb"/>
-  <text x="61" y="336" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#fff">保存</text>
-  <rect x="120" y="320" width="80" height="24" rx="6" fill="#fff" stroke="#d1d5db"/>
-  <text x="130" y="336" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#6b7280">恢复默认</text>
+  <rect x="48" y="360" width="62" height="24" rx="6" fill="#2563eb"/>
+  <text x="61" y="376" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#fff">保存</text>
+  <rect x="120" y="360" width="80" height="24" rx="6" fill="#fff" stroke="#d1d5db"/>
+  <text x="130" y="376" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#6b7280">恢复默认</text>
 
   <!-- card 2 -->
-  <rect x="28" y="366" width="664" height="76" rx="10" fill="#fff" stroke="#e5e7eb"/>
-  <text x="48" y="392" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="600" fill="#111827">试一下</text>
-  <rect x="140" y="380" width="330" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
-  <text x="150" y="395" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#9ca3af">/path/to/image.png · https://… · sha256:…</text>
-  <rect x="48" y="410" width="76" height="24" rx="6" fill="#2563eb"/>
-  <text x="59" y="426" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#fff">开始识图</text>
-  <text x="140" y="426" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#6b7280">glm-4v-flash · 593 KB · 2.1 s</text>
+  <rect x="28" y="400" width="664" height="76" rx="10" fill="#fff" stroke="#e5e7eb"/>
+  <text x="48" y="426" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="600" fill="#111827">试一下</text>
+  <rect x="140" y="414" width="330" height="22" rx="5" fill="#fff" stroke="#d1d5db"/>
+  <text x="150" y="429" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#9ca3af">/path/to/image.png · https://… · sha256:…</text>
+  <rect x="48" y="444" width="76" height="24" rx="6" fill="#2563eb"/>
+  <text x="59" y="460" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#fff">开始识图</text>
+  <text x="140" y="460" font-family="system-ui, 'Noto Sans CJK SC', sans-serif" font-size="11" fill="#6b7280">glm-4v-flash · 593 KB · 2.1 s</text>
 </svg>
