@@ -20,6 +20,8 @@ window.__ModuleLoader__.load({
         title: '图片识图（GLM 免费视觉模型）',
         subtitle:
           '给智能体一个读取图片的工具：截图、照片、图表、扫描件。免费模型 glm-4.6v-flash 优先，繁忙时自动改用 glm-4v-flash。',
+        caution:
+          '这个工具默认不该被主动使用：免费模型会排队（1305），版式判断实测误报很多。只有你明确要求用它识图时才值得调用；图片已经贴在对话里时，智能体自己看更快。',
         baseUrl: '接口地址',
         baseUrlHint: '智谱开放平台的 OpenAI 兼容地址，一般不用改。',
         apiKey: 'API Key',
@@ -86,6 +88,8 @@ window.__ModuleLoader__.load({
         title: 'Image reading (free GLM vision models)',
         subtitle:
           'Gives the agent a tool that reads images: screenshots, photos, charts, scans. Tries the free glm-4.6v-flash first and falls back to glm-4v-flash while it is busy.',
+        caution:
+          'The agent is told not to reach for this tool on its own: the free models queue (1305) and their layout judgement is mostly wrong in practice. Call it when you explicitly ask for it; an image already pasted into the conversation is faster to look at directly.',
         baseUrl: 'Endpoint',
         baseUrlHint: 'The OpenAI-compatible base URL of the Zhipu platform; usually unchanged.',
         apiKey: 'API key',
@@ -181,6 +185,16 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-label-secondary, #6b7280)',
       },
       row: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 14 },
+      caution: {
+        marginTop: 10,
+        padding: '8px 10px',
+        borderRadius: 8,
+        fontSize: 12,
+        lineHeight: 1.6,
+        border: '1px solid var(--dsw-alias-border-l1, #e5e7eb)',
+        background: 'var(--dsw-alias-bg-l1, #f9fafb)',
+        color: 'var(--dsw-alias-label-secondary, #6b7280)',
+      },
       label: { fontSize: 13, fontWeight: 500, color: 'var(--dsw-alias-label-primary, inherit)' },
       hint: { fontSize: 12, lineHeight: 1.55, color: 'var(--dsw-alias-label-secondary, #6b7280)' },
       input: {
@@ -414,6 +428,7 @@ window.__ModuleLoader__.load({
             { style: css.card },
             h('div', { style: css.headTitle }, t.title),
             h('div', { style: css.headSub }, t.subtitle),
+            h('div', { style: css.caution }, t.caution),
 
             h(
               'div',

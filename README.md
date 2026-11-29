@@ -1,7 +1,7 @@
 # dsh-glm-free-image-read
 
 [![npm](https://img.shields.io/npm/v/dsh-glm-free-image-read.svg)](https://www.npmjs.com/package/dsh-glm-free-image-read)
-[![version](https://img.shields.io/badge/version-1.1.0-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.1.1-blue.svg)](CHANGELOG.md)
 
 给 DeepSeek Harness 加一个**看图**工具：智能体可以读取截图、照片、图表、扫描件，用智谱（BigModel）的**免费**视觉模型完成识别。
 
@@ -13,6 +13,18 @@
 - API Key 只保存在本机；页面只会显示掩码，接口从不回传明文。
 
 ![设置页示意](docs/preview.svg)
+
+## 什么时候该用、什么时候别用
+
+这个工具**默认不应该被主动调用**。工具描述的第一句就是 `DO NOT USE BY DEFAULT`，智能体看到后会先掂量，而不是见着图片就往上冲。原因有三个，都是实测出来的：
+
+- **会排队。** 免费模型高峰时持续返回 `1305`，一次 `audit` 要跑 4 个 probe，最慢的一页花了 60 秒。
+- **版式判断不可信。** 拿 576 张幻灯片跑完后逐张核图：它报的每一处「遮挡 / 裁切」都是误报——所谓遮挡物是代码块的三个装饰圆点、2–3px 的分隔线、卡片底板。同时它漏掉了后来由确定性几何扫描找出的全部真实问题。**它能当线索，不能当判据。**
+- **有更快的路。** 图片已经贴在对话里时，你自己看比让它转一圈快得多。
+
+该用的场合：用户明确点名要用这个插件或这个模型；或者用户要求读一张你确实看不到的图，且没有别的办法。
+
+不该用的场合：顺手「复核」一下、为了保险再读一遍、对用户没提过的文件批量跑。
 
 ## 安装
 
@@ -171,7 +183,7 @@ cordis.patch.yml   bundle 层：一行插件
 
 ## 版本
 
-当前 **1.1.0**。变更记录见 [CHANGELOG.md](CHANGELOG.md)，发布标签为 `vX.Y.Z`。
+当前 **1.1.1**。变更记录见 [CHANGELOG.md](CHANGELOG.md)，发布标签为 `vX.Y.Z`。
 
 ## 许可
 

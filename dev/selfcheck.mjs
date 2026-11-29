@@ -248,6 +248,19 @@ await check('the schema requires nothing: mode and paths are both optional', asy
   assert.ok(tool.parameters.properties.paths.type === 'array');
 });
 
+await check('the description warns the model off using it by default', async () => {
+  const tool = visionTool(ctxNoCredentials, 'x');
+  const text = tool.description;
+  // The first sentence is the one a model actually reads when scanning tools.
+  assert.ok(
+    /^DO NOT USE BY DEFAULT/.test(text),
+    'the description must open with the do-not-use-by-default warning',
+  );
+  // And it must say why, or a model will treat the warning as boilerplate.
+  assert.match(text, /slow|unreliable/);
+  assert.match(text, /explicitly asks/);
+});
+
 console.log('routes');
 
 await check('a non-loopback Host is refused', () => {
